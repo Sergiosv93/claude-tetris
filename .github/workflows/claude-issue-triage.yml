@@ -65,6 +65,15 @@ jobs:
                - Cómo verificar
                - Preguntas abiertas / información faltante (si no hay, indícalo)
 
+            Formato del diagnóstico: se publicará tal cual como comentario de GitHub, así que debe
+            ser Markdown válido compatible con GitHub (GitHub Flavored Markdown):
+            - Encabezados `###`, listas con `-` o `1.`, **negrita**, `código en línea`.
+            - Bloques de código con triple backtick y lenguaje (```js, ```css, ```html), siempre cerrados.
+            - Deja una línea en blanco antes y después de encabezados, listas y bloques de código.
+            - Tablas GFM solo si aportan claridad; nada de HTML salvo que sea imprescindible.
+            - Saltos de línea reales (`\n` en el string JSON), no texto escapado literal.
+            - No envuelvas todo el diagnóstico en un bloque de código.
+
             Devuelve el resultado en el formato JSON estructurado solicitado.
           claude_args: |
             --allowedTools "Read,Grep,Glob"
