@@ -183,7 +183,9 @@ function lockPiece() {
     explode();
   } else {
     merge();
+    const before = lines;
     clearLines();
+    trackCombo(lines - before);
   }
   spawn();
 }
@@ -329,6 +331,7 @@ function endGame() {
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
   overlay.classList.remove('hidden');
+  showGameOverRecords();
 }
 
 function togglePause() {
@@ -375,6 +378,7 @@ function init() {
   dropAccum = 0;
   bombPending = false;
   explosion = null;
+  resetRun();
   lastTime = performance.now();
   next = randomPiece();
   spawn();
@@ -420,4 +424,4 @@ let savedTheme = 'dark';
 try { savedTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; } catch (e) { /* ignorar */ }
 applyTheme(savedTheme);
 
-init();
+showStart();

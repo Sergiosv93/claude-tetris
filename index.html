@@ -46,16 +46,49 @@
       </aside>
     </div>
 
+    <div id="start-screen" class="overlay">
+      <div class="overlay-box">
+        <p class="records-title">RÉCORDS</p>
+        <div class="records">
+          <table>
+            <thead><tr><th>#</th><th>Nombre</th><th>Puntos</th><th>Líneas</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="records-empty">Aún no hay récords</p>
+          <p class="records-stats">Mejor combo: <b class="best-combo">0</b> · Líneas máx.: <b class="max-lines">0</b></p>
+          <button class="records-reset" type="button">Borrar récords</button>
+        </div>
+        <button id="play-btn" type="button">Jugar</button>
+      </div>
+    </div>
+
     <div id="overlay" class="overlay hidden">
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
+        <div id="game-records" hidden>
+          <p id="new-record">¡Nuevo récord!</p>
+          <form id="name-form">
+            <input id="name-input" type="text" maxlength="12" placeholder="Tu nombre" aria-label="Tu nombre" autocomplete="off" spellcheck="false" />
+            <button type="submit">Guardar</button>
+          </form>
+          <div class="records">
+            <table>
+              <thead><tr><th>#</th><th>Nombre</th><th>Puntos</th><th>Líneas</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p class="records-empty">Aún no hay récords</p>
+            <p class="records-stats">Mejor combo: <b class="best-combo">0</b> · Líneas máx.: <b class="max-lines">0</b></p>
+            <button class="records-reset" type="button">Borrar récords</button>
+          </div>
+        </div>
         <button id="restart-btn">Reiniciar</button>
       </div>
     </div>
     </div>
   </div>
 
+  <script src="records.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
