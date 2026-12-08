@@ -4,19 +4,6 @@ const COLS = 10;
 const ROWS = 20;
 const BLOCK = 30;
 
-const COLORS = [
-  null,
-  '#4dd0e1', // I - cyan
-  '#ffd54f', // O - yellow
-  '#ba68c8', // T - purple
-  '#81c784', // S - green
-  '#e57373', // Z - red
-  '#90caf9', // J - light blue
-  '#ffb74d', // L - orange
-  '#9e9e9e', // Tuerca - gris metálico
-  '#f4511e', // Bomba - rojo anaranjado
-];
-
 const PIECES = [
   null,
   [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // I
@@ -49,8 +36,19 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const themeBtn = document.getElementById('theme-toggle');
+const skinPicker = document.getElementById('skin-picker');
 
 let gridColor = '#22222e';
+let skin = SKINS.retro;
+
+// Relee el color de rejilla y repinta ambos canvas. Puede no haber tablero
+// (carga inicial) o haberlo sin piezas (pantalla de inicio, con gameOver).
+function refreshCanvas() {
+  gridColor = getComputedStyle(document.documentElement).getPropertyValue('--grid').trim() || gridColor;
+  if (!board) return;
+  if (gameOver || current) draw();
+  if (next) drawNext();
+}
 
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
@@ -59,8 +57,20 @@ function applyTheme(t) {
   themeBtn.setAttribute('aria-checked', String(light));
   themeBtn.textContent = light ? '🌙 Oscuro' : '☀️ Claro';
   themeBtn.setAttribute('aria-label', 'Modo claro');
-  gridColor = getComputedStyle(document.documentElement).getPropertyValue('--grid').trim() || gridColor;
-  if (typeof current !== 'undefined' && current && next) { draw(); drawNext(); }
+  refreshCanvas();
+}
+
+function applySkin(name) {
+  if (!Object.prototype.hasOwnProperty.call(SKINS, name)) name = 'retro';
+  skin = SKINS[name];
+  document.documentElement.dataset.skin = name;
+  try { localStorage.setItem('skin', name); } catch (e) { /* sin almacenamiento */ }
+  for (const btn of skinPicker.children)
+    btn.setAttribute('aria-pressed', String(btn.dataset.skin === name));
+  // Neon siempre es negro: el modo claro/oscuro guardado vuelve al salir
+  themeBtn.disabled = name === 'neon';
+  themeBtn.title = themeBtn.disabled ? 'No disponible con el skin Neon' : '';
+  refreshCanvas();
 }
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId, bombPending, explosion;
@@ -210,10 +220,13 @@ function drawBomb(context, x, y, size, alpha) {
   context.save();
   context.globalAlpha = alpha ?? 1;
   // cuerpo
-  context.fillStyle = COLORS[BOMB];
+  context.fillStyle = skin.colors[BOMB];
+  context.shadowColor = skin.colors[BOMB];
+  context.shadowBlur = skin.glow || 0;
   context.beginPath();
   context.arc(cx, cy, size * 0.36, 0, Math.PI * 2);
   context.fill();
+  context.shadowBlur = 0;
   // brillo
   context.fillStyle = 'rgba(255,255,255,0.35)';
   context.beginPath();
@@ -237,7 +250,7 @@ function drawBomb(context, x, y, size, alpha) {
 // Contorno del área 3×3 que destruirá la bomba al aterrizar
 function drawBlastPreview(x, y) {
   ctx.save();
-  ctx.strokeStyle = COLORS[BOMB];
+  ctx.strokeStyle = skin.colors[BOMB];
   ctx.globalAlpha = 0.6;
   ctx.lineWidth = 2;
   ctx.setLineDash([5, 4])
@@ -256,14 +269,16 @@ function drawExplosion() {
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
   if (colorIndex === BOMB) { drawBomb(context, x, y, size, alpha); return; }
-  const color = COLORS[colorIndex];
+  context.save();
   context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
-  context.globalAlpha = 1;
+  const color = skin.colors[colorIndex];
+  if (skin.cached) {
+    const { canvas: sprite, pad } = blockSprite(skin, color, size);
+    context.drawImage(sprite, x * size - pad, y * size - pad);
+  } else {
+    skin.drawBlock(context, x, y, color, size);
+  }
+  context.restore();
 }
 
 function drawGrid() {
@@ -300,7 +315,7 @@ function draw() {
   for (let r = 0; r < current.shape.length; r++)
     for (let c = 0; c < current.shape[r].length; c++)
       if (current.shape[r][c])
-        drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, 0.2);
+        drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, skin.ghostAlpha ?? 0.2);
   if (current.type === BOMB) drawBlastPreview(current.x, gy);
 
   // current piece
@@ -415,6 +430,23 @@ themeBtn.addEventListener('click', () => {
   applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
   themeBtn.blur();
 });
+
+for (const name in SKINS) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.tabIndex = -1;
+  btn.dataset.skin = name;
+  btn.textContent = SKINS[name].label;
+  btn.addEventListener('click', () => {
+    applySkin(name);
+    btn.blur(); // que Espacio no vuelva a pulsar el botón
+  });
+  skinPicker.appendChild(btn);
+}
+
+let savedSkin = 'retro';
+try { savedSkin = localStorage.getItem('skin'); } catch (e) { /* ignorar */ }
+applySkin(savedSkin);
 
 let savedTheme = 'dark';
 try { savedTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; } catch (e) { /* ignorar */ }
