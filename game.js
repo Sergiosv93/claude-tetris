@@ -134,8 +134,8 @@ function clearLines() {
     if (Math.floor((lines + cleared) / BOMB_EVERY) > Math.floor(lines / BOMB_EVERY)) bombPending = true;
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
-    dropInterval = Math.max(100, 1000 - (level - 1) * 90);
+    level = baseLevel + Math.floor(lines / 10);
+    dropInterval = dropIntervalFor(level);
     updateHUD();
   }
 }
@@ -335,15 +335,40 @@ function togglePause() {
   if (gameOver) return;
   paused = !paused;
   if (!paused) {
-    overlay.classList.add('hidden');
+    closePauseMenu();
     lastTime = performance.now();
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
-    overlayTitle.textContent = 'PAUSA';
-    overlayScore.textContent = '';
-    overlay.classList.remove('hidden');
+    pauseMenu.classList.remove('hidden');
+    resumeBtn.focus();
   }
+}
+
+const pauseMenu = document.getElementById('pause-menu');
+const resumeBtn = document.getElementById('resume-btn');
+const pauseRestartBtn = document.getElementById('pause-restart-btn');
+const controlsBtn = document.getElementById('controls-btn');
+const pauseControls = document.getElementById('pause-controls');
+const startLevelInput = document.getElementById('start-level');
+const startLevelValue = document.getElementById('start-level-value');
+
+const MAX_START_LEVEL = 10;
+let startLevel = 1; // nivel elegido en el menú, para la próxima partida
+let baseLevel = 1;  // nivel con el que empezó la partida en curso
+
+// Teclas pulsadas desde la última reanudación o reinicio: la autorrepetición
+// de una tecla que ya venía pulsada de antes se ignora
+const freshKeys = new Set();
+
+function dropIntervalFor(lvl) {
+  return Math.max(100, 1000 - (lvl - 1) * 90);
+}
+
+function closePauseMenu() {
+  if (pauseMenu.contains(document.activeElement)) document.activeElement.blur();
+  pauseMenu.classList.add('hidden');
+  freshKeys.clear();
 }
 
 function loop(ts) {
@@ -368,10 +393,12 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  baseLevel = startLevel;
+  level = baseLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = dropIntervalFor(level);
+  closePauseMenu();
   dropAccum = 0;
   bombPending = false;
   explosion = null;
@@ -385,8 +412,17 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.code === 'KeyP') { togglePause(); return; }
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (!e.repeat) togglePause();
+    return;
+  }
   if (paused || gameOver) return;
+  if (!e.repeat) {
+    freshKeys.add(e.code);
+  } else if (!freshKeys.has(e.code)) {
+    if (e.code === 'Space') e.preventDefault(); // que no desplace la página
+    return;
+  }
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;
@@ -407,6 +443,29 @@ document.addEventListener('keydown', e => {
       break;
   }
   updateHUD();
+});
+
+resumeBtn.addEventListener('click', togglePause);
+pauseRestartBtn.addEventListener('click', init);
+
+controlsBtn.addEventListener('click', () => {
+  pauseControls.hidden = !pauseControls.hidden;
+  controlsBtn.setAttribute('aria-expanded', String(!pauseControls.hidden));
+  controlsBtn.textContent = pauseControls.hidden ? 'Ver controles' : 'Ocultar controles';
+});
+
+try {
+  const saved = Number(localStorage.getItem('startLevel'));
+  if (Number.isInteger(saved) && saved >= 1 && saved <= MAX_START_LEVEL) startLevel = saved;
+} catch (e) { /* sin almacenamiento */ }
+startLevelInput.max = MAX_START_LEVEL;
+startLevelInput.value = startLevel;
+startLevelValue.textContent = startLevel;
+
+startLevelInput.addEventListener('input', () => {
+  startLevel = Number(startLevelInput.value);
+  startLevelValue.textContent = startLevel;
+  try { localStorage.setItem('startLevel', startLevel); } catch (e) { /* sin almacenamiento */ }
 });
 
 restartBtn.addEventListener('click', init);

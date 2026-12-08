@@ -40,7 +40,7 @@
             <li><kbd>↑</kbd> rotar</li>
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
-            <li><kbd>P</kbd> pausa</li>
+            <li><kbd>P</kbd><kbd>Esc</kbd> pausa</li>
           </ul>
         </div>
       </aside>
@@ -51,6 +51,28 @@
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
         <button id="restart-btn">Reiniciar</button>
+      </div>
+    </div>
+    <div id="pause-menu" class="overlay hidden" role="dialog" aria-labelledby="pause-title">
+      <div class="overlay-box">
+        <p id="pause-title">PAUSA</p>
+        <button id="resume-btn" class="pause-btn pause-btn-primary" type="button">Reanudar</button>
+        <button id="pause-restart-btn" class="pause-btn" type="button">Reiniciar</button>
+        <button id="controls-btn" class="pause-btn" type="button" aria-expanded="false" aria-controls="pause-controls">Ver controles</button>
+        <div id="pause-controls" class="controls" hidden>
+          <ul>
+            <li><kbd>←</kbd><kbd>→</kbd> mover</li>
+            <li><kbd>↑</kbd><kbd>X</kbd> rotar</li>
+            <li><kbd>↓</kbd> bajar</li>
+            <li><kbd>Space</kbd> caída</li>
+            <li><kbd>P</kbd><kbd>Esc</kbd> pausar / reanudar</li>
+          </ul>
+        </div>
+        <div class="pause-level">
+          <label for="start-level">Nivel inicial: <span id="start-level-value">1</span></label>
+          <input id="start-level" type="range" min="1" max="10" step="1" value="1" autocomplete="off" aria-describedby="start-level-hint" />
+          <small id="start-level-hint">Se aplica en la próxima partida</small>
+        </div>
       </div>
     </div>
     </div>
