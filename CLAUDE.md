@@ -16,7 +16,7 @@ Three files: `index.html` (DOM + canvases `#board` 300x600, `#next-canvas` 120x1
 
 `game.js` details worth knowing:
 - Global mutable state (`board`, `current`, `next`, `score`, `lines`, `level`, `dropInterval`, ...) declared on one `let` line and reset in `init()`. Restart button re-calls `init()`.
-- Board is `ROWS x COLS` int grid; 0 = empty, 1–7 = piece type, indexing `COLORS`/`PIECES` (index 0 is `null`). Shapes are square matrices; rotation is `rotateCW` + horizontal kicks `[0,-1,1,-2,2]` in `tryRotate` (no SRS, no vertical kicks).
+- Board is `ROWS x COLS` int grid; 0 = empty, 1–8 = piece type (8 = "tuerca", 3x3 ring with empty center), indexing `COLORS`/`PIECES` (index 0 is `null`). Shapes are square matrices; rotation is `rotateCW` + horizontal kicks `[0,-1,1,-2,2]` in `tryRotate` (no SRS, no vertical kicks).
 - Game loop: `requestAnimationFrame` `loop(ts)` accumulates `dropAccum` against `dropInterval`; `draw()` every frame. Pause/game over cancel the rAF (`animId`); unpause restarts `loop`.
 - Piece lifecycle: `lockPiece()` → `merge()` → `clearLines()` (score = `LINE_SCORES[n] * level`, level = lines/10+1, `dropInterval = max(100, 1000-(level-1)*90)`) → `spawn()` (promotes `next`; collision on spawn → `endGame()`).
 - Bomb power-up (type `BOMB` = 9, 1 cell): in `COLORS` but not `PIECES` (so never randomly drawn), never stored in `board`. `clearLines()` sets `bombPending` when crossing a multiple of `BOMB_EVERY` (5) lines → `spawn()` puts it in `next`. On lock, `lockPiece()` calls `explode()` instead of `merge()`/`clearLines()`: clears 3x3, +`BOMB_SCORE`*level per block, no gravity.
