@@ -13,6 +13,8 @@ const COLORS = [
   '#e57373', // Z - red
   '#90caf9', // J - light blue
   '#ffb74d', // L - orange
+  '#9e9e9e', // Tuerca - gris metálico
+  '#f4511e', // Bomba - rojo anaranjado
 ];
 
 const PIECES = [
@@ -27,6 +29,12 @@ const PIECES = [
 ];
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
+
+// Power-up bomba: fuera de PIECES para que randomPiece() no la sortee
+const BOMB = 9;
+const BOMB_EVERY = 5;     // líneas entre bombas
+const BOMB_SCORE = 10;    // puntos por bloque destruido (× nivel)
+const EXPLOSION_MS = 300; // duración del destello
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
@@ -54,7 +62,7 @@ function applyTheme(t) {
   if (typeof current !== 'undefined' && current && next) { draw(); drawNext(); }
 }
 
-let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId, bombPending, explosion;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -64,6 +72,10 @@ function randomPiece() {
   const type = Math.floor(Math.random() * 7) + 1;
   const shape = PIECES[type].map(row => [...row]);
   return { type, shape, x: Math.floor(COLS / 2) - Math.floor(shape[0].length / 2), y: 0 };
+}
+
+function bombPiece() {
+  return { type: BOMB, shape: [[BOMB]], x: Math.floor(COLS / 2), y: 0 };
 }
 
 function collide(shape, ox, oy) {
@@ -118,6 +130,7 @@ function clearLines() {
     }
   }
   if (cleared) {
+    if (Math.floor((lines + cleared) / BOMB_EVERY) > Math.floor(lines / BOMB_EVERY)) bombPending = true;
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
     level = Math.floor(lines / 10) + 1;
@@ -149,15 +162,35 @@ function softDrop() {
   }
 }
 
+// Destruye el área 3×3 centrada en la bomba; los bloques de encima no caen
+function explode() {
+  const { x, y } = current;
+  let destroyed = 0;
+  for (let r = Math.max(0, y - 1); r <= Math.min(ROWS - 1, y + 1); r++)
+    for (let c = Math.max(0, x - 1); c <= Math.min(COLS - 1, x + 1); c++)
+      if (board[r][c]) {
+        board[r][c] = 0;
+        destroyed++;
+      }
+  score += destroyed * BOMB_SCORE * level;
+  explosion = { x, y, t: EXPLOSION_MS };
+  updateHUD();
+}
+
 function lockPiece() {
-  merge();
-  clearLines();
+  if (current.type === BOMB) {
+    explode();
+  } else {
+    merge();
+    clearLines();
+  }
   spawn();
 }
 
 function spawn() {
   current = next;
-  next = randomPiece();
+  next = bombPending ? bombPiece() : randomPiece();
+  bombPending = false;
   if (collide(current.shape, current.x, current.y)) {
     endGame();
   }
@@ -170,8 +203,58 @@ function updateHUD() {
   levelEl.textContent = level;
 }
 
+function drawBomb(context, x, y, size, alpha) {
+  const cx = (x + 0.5) * size;
+  const cy = (y + 0.58) * size;
+  context.save();
+  context.globalAlpha = alpha ?? 1;
+  // cuerpo
+  context.fillStyle = COLORS[BOMB];
+  context.beginPath();
+  context.arc(cx, cy, size * 0.36, 0, Math.PI * 2);
+  context.fill();
+  // brillo
+  context.fillStyle = 'rgba(255,255,255,0.35)';
+  context.beginPath();
+  context.arc(cx - size * 0.12, cy - size * 0.12, size * 0.08, 0, Math.PI * 2);
+  context.fill();
+  // mecha
+  context.strokeStyle = '#a1887f';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(cx + size * 0.2, cy - size * 0.28);
+  context.lineTo(cx + size * 0.32, cy - size * 0.42);
+  context.stroke();
+  // chispa
+  context.fillStyle = '#ffca28';
+  context.beginPath();
+  context.arc(cx + size * 0.34, cy - size * 0.44, size * 0.09, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+// Contorno del área 3×3 que destruirá la bomba al aterrizar
+function drawBlastPreview(x, y) {
+  ctx.save();
+  ctx.strokeStyle = COLORS[BOMB];
+  ctx.globalAlpha = 0.6;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4])
+  ctx.strokeRect((x - 1) * BLOCK + 1, (y - 1) * BLOCK + 1, BLOCK * 3 - 2, BLOCK * 3 - 2);
+  ctx.restore();
+}
+
+function drawExplosion() {
+  ctx.save();
+  ctx.globalAlpha = 0.8 * explosion.t / EXPLOSION_MS;
+  ctx.fillStyle = '#ffca28';
+  ctx.fillRect((explosion.x - 1) * BLOCK, (explosion.y - 1) * BLOCK, BLOCK * 3, BLOCK * 3);
+  ctx.restore();
+}
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
+  if (colorIndex === BOMB) { drawBomb(context, x, y, size, alpha); return; }
   const color = COLORS[colorIndex];
   context.globalAlpha = alpha ?? 1;
   context.fillStyle = color;
@@ -217,11 +300,14 @@ function draw() {
     for (let c = 0; c < current.shape[r].length; c++)
       if (current.shape[r][c])
         drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, 0.2);
+  if (current.type === BOMB) drawBlastPreview(current.x, gy);
 
   // current piece
   for (let r = 0; r < current.shape.length; r++)
     for (let c = 0; c < current.shape[r].length; c++)
       drawBlock(ctx, current.x + c, current.y + r, current.shape[r][c], BLOCK);
+
+  if (explosion) drawExplosion();
 }
 
 function drawNext() {
@@ -263,6 +349,7 @@ function loop(ts) {
   const dt = ts - lastTime;
   lastTime = ts;
   dropAccum += dt;
+  if (explosion && (explosion.t -= dt) <= 0) explosion = null;
   if (dropAccum >= dropInterval) {
     dropAccum = 0;
     if (!collide(current.shape, current.x, current.y + 1)) {
@@ -285,6 +372,8 @@ function init() {
   gameOver = false;
   dropInterval = 1000;
   dropAccum = 0;
+  bombPending = false;
+  explosion = null;
   lastTime = performance.now();
   next = randomPiece();
   spawn();
